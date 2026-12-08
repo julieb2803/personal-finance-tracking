@@ -6,6 +6,7 @@ import { renderHome, renderHistory } from './views/home.js';
 import { renderTxForm } from './views/tx.js';
 import { renderAccounts, renderAccountDetail, renderAccountForm, renderSavingDetail, renderSavingForm, renderDebtDetail } from './views/accounts.js';
 import { renderReport } from './views/report.js';
+import { renderMonthly } from './views/monthly.js';
 import { renderMore, renderBudgets, renderRecurring, renderRecurringForm, renderCategories, renderCategoryForm, renderSettings } from './views/more.js';
 
 const routes = [
@@ -20,6 +21,7 @@ const routes = [
   [/^#\/saving-edit\/([^/]+)$/, renderSavingForm, { form: true, noTab: true }],
   [/^#\/debt\/(.+)$/, renderDebtDetail, { tab: 'accounts' }],
   [/^#\/report$/, renderReport, { tab: 'report' }],
+  [/^#\/monthly$/, renderMonthly, { tab: 'report' }],
   [/^#\/more$/, renderMore, { tab: 'more' }],
   [/^#\/budgets$/, renderBudgets, { tab: 'more' }],
   [/^#\/recurring$/, renderRecurring, { tab: 'more' }],

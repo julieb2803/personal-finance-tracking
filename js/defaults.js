@@ -42,7 +42,14 @@ export const ACCOUNT_TYPES = {
   ewallet: { label: 'Ví điện tử', icon: '📲' },
   credit: { label: 'Thẻ tín dụng', icon: '💳' },
   other: { label: 'Khác', icon: '👛' },
+  saving: { label: 'Quỹ tích luỹ (mục tiêu tiết kiệm)', icon: '🐷' },
+  invest: { label: 'Đầu tư (quỹ, chứng khoán, crypto, bảo hiểm…)', icon: '📈' },
 };
+// Tài khoản dùng để tính "số dư đầu/cuối tháng" trong Bảng ngân sách tháng
+export const LIQUID_TYPES = ['cash', 'bank', 'ewallet', 'credit', 'other'];
+// Nhóm mặc định của hạng mục chi cha (đổi được trong app)
+export const DEFAULT_FIXED = ['ce2', 'ce5', 'ce10', 'ce11'];
+export const EXP_GROUPS = { fixed: 'Chi cố định', variable: 'Chi linh hoạt' };
 
 export const TX_TYPES = {
   expense: { label: 'Chi tiền', short: 'Chi', sign: -1 },

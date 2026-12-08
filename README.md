@@ -11,6 +11,7 @@ Dữ liệu lưu trong **Google Sheet của bạn** và được khoá bằng m�
 | **＋ Ghi chép** | Chi / Thu / Chuyển khoản / Cho vay / Đi vay / Thu nợ / Trả nợ. Nhập số tiền, ngày giờ, hạng mục (cha/con), tài khoản, ghi chú |
 | **Tài khoản** | Tiền mặt, ngân hàng, ví điện tử, thẻ tín dụng (hạn mức, ngày sao kê, hạn thanh toán, số còn phải trả) · Sổ tiết kiệm · Vay nợ theo từng người |
 | **Báo cáo** | Chọn kỳ (tháng, quý, năm, 30 ngày, tuỳ chọn), so sánh với kỳ trước, cơ cấu thu/chi theo hạng mục, xu hướng theo ngày/tuần/tháng, tài sản ròng 12 tháng |
+| **Báo cáo → Bảng ngân sách tháng** | Theo mẫu Budget Planner: Dòng tiền (số dư đầu tháng, thu nhập, trả nợ, chi cố định, chi linh hoạt, tiết kiệm, đầu tư, còn lại), từng bảng Kế hoạch / Thực tế / Chênh lệch, thu nhập đã đi đâu |
 | **Khác** | Hạn mức chi theo hạng mục, giao dịch định kỳ, quản lý hạng mục, kết nối Google Sheets, sao lưu JSON |
 
 ### Cách tính lãi tiết kiệm

@@ -1,6 +1,6 @@
 import { all, state, sync } from '../store.js';
-import { esc, money, today, monthStart, monthEnd, fmtDate, daysBetween, d10, debounce, monthLabel, fmtDateShort } from '../util.js';
-import { balances, netWorth, totals, budgetStatus, creditInfo, savingTimeline, txSorted, catLabel, catChildrenIds, catTree } from '../calc.js';
+import { esc, money, numFmt, today, monthStart, monthEnd, fmtDate, daysBetween, d10, debounce, monthLabel, fmtDateShort } from '../util.js';
+import { monthlyBudget, expenseBudgets, balances, netWorth, totals, budgetStatus, creditInfo, savingTimeline, txSorted, catLabel, catChildrenIds, catTree } from '../calc.js';
 import { topbar, txGrouped, bindTxClicks, ICON, accountOptions, accName } from '../ui.js';
 import { TX_TYPES } from '../defaults.js';
 
@@ -21,7 +21,7 @@ export function bindSyncStatus(root) {
 export function homeAlerts() {
   const t = today();
   const out = [];
-  for (const b of all('budgets')) {
+  for (const b of expenseBudgets()) {
     const s = budgetStatus(b, t);
     const c = catLabel(b.categoryId);
     if (s.ratio >= 1) out.push({ icon: '🚨', html: `<b>${esc(c.name)}</b> đã vượt hạn mức <span class="exp">${money(-s.remain)}</span>`, href: '#/budgets' });
@@ -51,7 +51,7 @@ export function renderHome(view) {
   const m = totals(monthStart(t), monthEnd(t));
   const max = Math.max(m.income, m.expense, 1);
   const alerts = homeAlerts();
-  const budgets = all('budgets');
+  const budgets = expenseBudgets();
   const recent = txSorted().slice(0, 12);
 
   view.innerHTML = `
@@ -73,6 +73,7 @@ export function renderHome(view) {
         <div class="row between" style="border-top:1px solid var(--line);padding-top:8px"><span class="muted small">Chênh lệch</span><b class="num ${m.net >= 0 ? 'inc' : 'exp'}">${money(m.net, { sign: true })}</b></div>
       </div>
     </div>
+    ${monthlyMini(t)}
     ${alerts.length ? `<div class="card">${alerts.map(a => `<div class="alert" data-href="${a.href}"><span class="ai">${a.icon}</span><span class="grow">${a.html}</span></div>`).join('')}</div>` : ''}
     ${budgets.length ? `<div class="card"><div class="card-title">Hạn mức chi tháng này<a href="#/budgets">Chi tiết ›</a></div>
       <div class="card-pad" style="padding-top:4px">${budgets.slice(0, 4).map(bg => budgetRow(bg, t)).join('')}</div></div>` : ''}
@@ -84,6 +85,19 @@ export function renderHome(view) {
   bindTxClicks(view);
   bindSyncStatus(view);
   view.querySelectorAll('[data-href]').forEach(el => el.addEventListener('click', () => location.hash = el.dataset.href));
+}
+
+// Thẻ tóm tắt Bảng ngân sách tháng (dòng tiền kế hoạch vs thực tế)
+function monthlyMini(t) {
+  const mb = monthlyBudget(t), s = mb.sec;
+  const rows = [['Thu nhập', s.income, '#008a17'], ['Chi cố định', s.fixed, '#257de0'], ['Chi linh hoạt', s.variable, '#f47230'], ['Trả nợ', s.debt, '#6a4ce2'], ['Tiết kiệm', s.saving, '#00b894'], ['Đầu tư', s.invest, '#f2a600']]
+    .filter(([, v]) => v.plan || v.actual);
+  return `<div class="card" data-href="#/monthly" style="cursor:pointer">
+    <div class="card-title">Ngân sách tháng<a href="#/monthly">Bảng chi tiết ›</a></div>
+    <table class="tbl btbl"><thead><tr><th></th><th>Kế hoạch</th><th>Thực tế</th></tr></thead><tbody>
+      ${rows.map(([l, v, c]) => `<tr><td><span class="sw" style="background:${c};margin-right:6px"></span>${l}</td><td>${v.plan ? numFmt(v.plan) : '–'}</td><td class="bold">${numFmt(v.actual)}</td></tr>`).join('')}
+    </tbody><tfoot><tr class="bold"><td>Còn lại</td><td>${numFmt(mb.remainPlan)}</td><td class="${mb.remainActual < 0 ? 'exp' : 'inc'}">${numFmt(mb.remainActual)}</td></tr></tfoot></table>
+  </div>`;
 }
 
 export function budgetRow(bg, month) {

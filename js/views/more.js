@@ -1,13 +1,14 @@
 import { all, get, upsert, remove, state, saveConfig, sync, testConnection, replaceAll, exportJSON } from '../store.js';
 import { esc, money, today, monthStart, addMonths, monthLabel, fmtDate, numFmt, parseMoney, bindMoneyInput, toast, d10, now } from '../util.js';
-import { catLabel, catTree, FREQ, upcoming, runRecurring } from '../calc.js';
+import { catLabel, catTree, FREQ, upcoming, runRecurring, expenseBudgets, catGroup } from '../calc.js';
 import { topbar, pickCategory, accountOptions, goBack, openSheet, ICON, accName } from '../ui.js';
 import { budgetRow, syncStatusHTML, bindSyncStatus } from './home.js';
 import { TX_TYPES } from '../defaults.js';
 
 export function renderMore(view) {
   const items = [
-    ['#/budgets', '🎯', 'Hạn mức chi', `${all('budgets').length} hạn mức`],
+    ['#/monthly', '📋', 'Bảng ngân sách tháng', 'Kế hoạch và thực tế theo từng tháng'],
+    ['#/budgets', '🎯', 'Hạn mức chi', `${expenseBudgets().length} hạn mức`],
     ['#/recurring', '🔁', 'Giao dịch định kỳ', `${all('recurring').filter(r => r.active !== false).length} đang bật`],
     ['#/categories', '🏷️', 'Hạng mục thu / chi', `${all('categories').length} hạng mục`],
     ['#/history', '🔍', 'Tìm kiếm giao dịch', 'Lọc theo loại, tài khoản, hạng mục, ngày'],
@@ -28,7 +29,7 @@ export function renderMore(view) {
 let BMONTH = '';
 export function renderBudgets(view) {
   if (!BMONTH) BMONTH = monthStart(today());
-  const budgets = all('budgets');
+  const budgets = expenseBudgets();
   view.innerHTML = `
     ${topbar('Hạn mức chi', { fallback: '#/more', right: `<button class="icon-btn" data-add>${ICON.plus}</button>` })}
     <div class="wrap">
@@ -175,6 +176,7 @@ export function renderCategoryForm(view, idq) {
       <div class="field"><div class="fi">😀</div><div class="fc"><label class="lb">Biểu tượng (1 emoji)</label><input data-k="icon" maxlength="8" value="${esc(c.icon)}" placeholder="🧋"></div></div>
       <div class="field"><div class="fi">📂</div><div class="fc"><label class="lb">Loại</label><select data-k="type" ${isNew ? '' : 'disabled'}><option value="expense" ${c.type === 'expense' ? 'selected' : ''}>Mục chi</option><option value="income" ${c.type === 'income' ? 'selected' : ''}>Mục thu</option></select></div></div>
       <div class="field"><div class="fi">🌳</div><div class="fc"><label class="lb">Thuộc hạng mục cha</label><select data-k="parentId" ${hasKids ? 'disabled' : ''}><option value="">— Không (là hạng mục cha) —</option>${parents.map(p => `<option value="${esc(p.id)}" ${c.parentId === p.id ? 'selected' : ''}>${esc(p.icon)} ${esc(p.name)}</option>`).join('')}</select></div></div>
+      ${c.type === 'expense' && !c.parentId ? `<div class="field"><div class="fi">📋</div><div class="fc"><label class="lb">Nhóm trong Bảng ngân sách tháng</label><select data-k="group"><option value="fixed" ${catGroup(c) === 'fixed' ? 'selected' : ''}>Chi cố định</option><option value="variable" ${catGroup(c) === 'variable' ? 'selected' : ''}>Chi linh hoạt</option></select></div></div>` : ''}
       <div class="field"><div class="fi">🙈</div><div class="fc">Ẩn khỏi danh sách chọn</div><label class="switch"><input type="checkbox" data-k="hidden" ${c.hidden ? 'checked' : ''}><span></span></label></div>
     </div>${hasKids ? '<div class="hint">Hạng mục này đang có hạng mục con nên không chuyển thành hạng mục con được.</div>' : ''}</div>
     <div class="btns">${!isNew ? '<button class="btn danger" data-del>Xoá</button>' : ''}<button class="btn" data-save>Lưu</button></div>`;

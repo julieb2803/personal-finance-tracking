@@ -218,3 +218,12 @@ table.tbl th, table.tbl td { padding: 8px 10px; border-top: 1px solid var(--line
 table.tbl th:first-child, table.tbl td:first-child { text-align: left; }
 table.tbl th { color: var(--text-2); font-weight: 500; font-size: 12px; border-top: 0; }
 .progress-ring { font-size: 12px; color: var(--text-2); }
+
+/* ---------- Bảng ngân sách tháng ---------- */
+table.btbl { font-size: 12.5px; }
+table.btbl th, table.btbl td { padding: 7px 6px; vertical-align: top; }
+table.btbl th { font-size: 11px; text-transform: uppercase; letter-spacing: .2px; }
+table.btbl td:first-child { width: 40%; }
+table.btbl tfoot td { border-top: 2px solid #d9dde3; background: #fafbfc; }
+table.btbl.cf td:first-child { width: 44%; }
+table.btbl tr[data-row]:active, table.btbl tr[data-jump]:active { background: #f3f6fa; }

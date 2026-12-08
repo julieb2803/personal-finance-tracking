@@ -1,5 +1,6 @@
 // Toàn bộ logic tính toán: số dư, tiết kiệm, thẻ tín dụng, vay nợ, hạn mức, định kỳ, báo cáo
 import { all, get, upsert } from './store.js';
+import { LIQUID_TYPES, DEFAULT_FIXED } from './defaults.js';
 import { d10, today, addMonths, addDays, daysBetween, toDate, dateStr, monthStart, monthEnd } from './util.js';
 
 const END = ' 23:59';
@@ -292,4 +293,91 @@ export function previousRange(kind, r) {
   }
   const len = daysBetween(r.from, r.to) + 1;
   return { from: addDays(r.from, -len), to: addDays(r.from, -1) };
+}
+
+// ================= Bảng ngân sách tháng (theo mẫu Budget Planner) =================
+
+// Hạn mức chi thông thường (không phải kế hoạch thu / nợ / tiết kiệm / đầu tư)
+export function expenseBudgets() { return all('budgets').filter(b => !b.kind || b.kind === 'expense'); }
+export function catGroup(c) { return c.group || (DEFAULT_FIXED.includes(c.id) ? 'fixed' : 'variable'); }
+export function findPlan(kind, key) {
+  return all('budgets').find(b => kind === 'expense'
+    ? (!b.kind || b.kind === 'expense') && b.categoryId === key
+    : b.kind === kind && (b.categoryId === key || b.accountId === key || b.person === key));
+}
+
+export function monthlyBudget(month) {
+  const from = monthStart(month), to = monthEnd(month), hi = to + END;
+  const prevEnd = addDays(from, -1);
+  const accs = all('accounts');
+  const bS = balances(prevEnd), bE = balances(to);
+  const liquid = accs.filter(a => LIQUID_TYPES.includes(a.type || 'other'));
+  const startBalance = liquid.reduce((s, a) => s + (bS[a.id] || 0), 0);
+  const endBalance = liquid.reduce((s, a) => s + (bE[a.id] || 0), 0);
+  const fl = flows(from, to);
+  const txs = all('transactions').filter(t => t.date >= from && t.date <= hi);
+  const planOf = (kind, key) => Number(findPlan(kind, key)?.amount) || 0;
+
+  // Thu nhập theo hạng mục cha
+  const income = catTree('income').map(p => ({
+    key: p.id, kind: 'income', icon: p.icon, name: p.name, hidden: p.hidden,
+    plan: planOf('income', p.id),
+    actual: fl.filter(f => f.type === 'income' && f.categoryId !== '__interest' && catParentId(f.categoryId) === p.id).reduce((s, f) => s + f.amount, 0),
+  }));
+  const interest = fl.filter(f => f.categoryId === '__interest').reduce((s, f) => s + f.amount, 0);
+  income.push({ key: '__interest', kind: 'income', icon: '🏦', name: 'Lãi tiết kiệm', plan: planOf('income', '__interest'), actual: interest });
+
+  // Chi theo hạng mục cha, chia nhóm cố định / linh hoạt
+  const exp = { fixed: [], variable: [] };
+  const eb = expenseBudgets();
+  for (const p of catTree('expense')) {
+    const own = eb.find(b => b.categoryId === p.id);
+    const kids = p.children.map(c => c.id);
+    const plan = own ? Number(own.amount) || 0 : eb.filter(b => kids.includes(b.categoryId)).reduce((s, b) => s + (Number(b.amount) || 0), 0);
+    const ids = new Set([p.id, ...kids]);
+    const actual = fl.filter(f => f.type === 'expense' && ids.has(f.categoryId)).reduce((s, f) => s + f.amount, 0);
+    exp[catGroup(p)].push({ key: p.id, kind: 'expense', icon: p.icon, name: p.name, hidden: p.hidden, plan, actual, planFromKids: !own && plan > 0 });
+  }
+
+  // Nợ phải trả theo người
+  const dS = debtsByPerson(prevEnd), dE = debtsByPerson(to);
+  const names = new Map();
+  for (const p of [...dS, ...dE]) names.set(p.person.toLowerCase(), p.person);
+  const debt = [];
+  for (const [k, person] of names) {
+    const s = dS.find(p => p.person.toLowerCase() === k), e = dE.find(p => p.person.toLowerCase() === k);
+    const mine = txs.filter(t => (t.person || '').trim().toLowerCase() === k);
+    const repaid = mine.filter(t => t.type === 'repay').reduce((x, t) => x + (+t.amount || 0), 0);
+    const borrowed = mine.filter(t => t.type === 'borrow').reduce((x, t) => x + (+t.amount || 0), 0);
+    const startOwed = Math.max(0, s?.payable || 0), endOwed = Math.max(0, e?.payable || 0);
+    if (!startOwed && !endOwed && !repaid && !borrowed) continue;
+    debt.push({ key: person, kind: 'debt', icon: '🙏', name: person, total: startOwed + borrowed, plan: planOf('debt', person), actual: repaid, remaining: endOwed });
+  }
+
+  // Tiết kiệm & đầu tư: tiền chuyển vào các tài khoản Quỹ tích luỹ / Đầu tư trong tháng
+  const netIn = id => txs.reduce((s, t) => t.type !== 'transfer' ? s : s + (t.toAccountId === id ? +t.amount : 0) - (t.accountId === id ? +t.amount : 0), 0);
+  const acctRows = type => accs.filter(a => a.type === type && (!a.archived || netIn(a.id))).map(a => ({
+    key: a.id, kind: type, icon: a.icon || (type === 'saving' ? '🐷' : '📈'), name: a.name, plan: planOf(type, a.id), actual: netIn(a.id), balance: bE[a.id] || 0,
+  }));
+  const saving = acctRows('saving');
+  const invest = acctRows('invest');
+  const bankDeposits = all('savings').filter(s => s.sourceAccountId && d10(s.openDate) >= from && d10(s.openDate) <= to).reduce((x, s) => x + (+s.principal || 0), 0);
+  invest.push({ key: '__banksav', kind: 'invest', icon: '🏦', name: 'Gửi tiết kiệm ngân hàng', plan: planOf('invest', '__banksav'), actual: bankDeposits, note: 'Sổ tiết kiệm mở mới trong tháng' });
+
+  const sum = (rows, f = 'actual') => rows.reduce((s, r) => s + (r[f] || 0), 0);
+  const sec = {
+    income: { plan: sum(income, 'plan'), actual: sum(income) },
+    debt: { plan: sum(debt, 'plan'), actual: sum(debt) },
+    fixed: { plan: sum(exp.fixed, 'plan'), actual: sum(exp.fixed) },
+    variable: { plan: sum(exp.variable, 'plan'), actual: sum(exp.variable) },
+    saving: { plan: sum(saving, 'plan'), actual: sum(saving) },
+    invest: { plan: sum(invest, 'plan'), actual: sum(invest) },
+  };
+  const out = s => sec.debt[s] + sec.fixed[s] + sec.variable[s] + sec.saving[s] + sec.invest[s];
+  const remainPlan = startBalance + sec.income.plan - out('plan');
+  const remainActual = startBalance + sec.income.actual - out('actual');
+  return {
+    from, to, startBalance, endBalance, income, fixed: exp.fixed, variable: exp.variable, debt, saving, invest, sec,
+    outPlan: out('plan'), outActual: out('actual'), remainPlan, remainActual, other: endBalance - remainActual,
+  };
 }

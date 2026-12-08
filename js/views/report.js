@@ -2,6 +2,7 @@ import { all } from '../store.js';
 import { esc, money, moneyShort, pct, today, addDays, addMonths, monthStart, monthEnd, daysBetween, d10, fmtDate, fmtDateShort, toDate, dateStr } from '../util.js';
 import { flows, totals, periodRange, previousRange, catLabel, catParentId, netWorth, txSorted } from '../calc.js';
 import { openSheet, txGrouped, bindTxClicks } from '../ui.js';
+import { reportSwitch, bindReportSwitch } from './monthly.js';
 
 const SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2'];
 const OTHER = '#b5b9c0';
@@ -84,6 +85,7 @@ export function renderReport(view) {
   view.innerHTML = `
     <section class="hdr compact">
       <h1>Báo cáo</h1>
+      ${reportSwitch('report')}
       <div class="chips" style="margin-top:10px">${chips.map(([k, l]) => `<button class="chip ${R.kind === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
       ${R.kind === 'custom' ? `<div class="row" style="margin-top:10px"><input type="date" data-from value="${R.from}" style="flex:1;border-radius:8px;border:0;padding:7px;font:inherit"><span>→</span><input type="date" data-to value="${R.to}" style="flex:1;border-radius:8px;border:0;padding:7px;font:inherit"></div>` : ''}
       <div class="sub" style="margin-top:8px">${fmtDate(range.from)} – ${fmtDate(range.to)} · so với ${fmtDate(prev.from)} – ${fmtDate(prev.to)}</div>
@@ -140,6 +142,7 @@ export function renderReport(view) {
     </div>`;
 
   // ----- Sự kiện -----
+  bindReportSwitch(view);
   view.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { R.kind = b.dataset.k; R.open = ''; window.__rerender(); }));
   view.querySelector('[data-from]')?.addEventListener('change', e => { R.from = e.target.value; window.__rerender(); });
   view.querySelector('[data-to]')?.addEventListener('change', e => { R.to = e.target.value; window.__rerender(); });
